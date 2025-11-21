@@ -1,0 +1,740 @@
+﻿<!doctype html>
+<html lang="id">
+ <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Pencatatan Siswa Terlambat</title>
+  <script src="/_sdk/data_sdk.js"></script>
+  <script src="/_sdk/element_sdk.js"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body {
+      box-sizing: border-box;
+    }
+    html, body {
+      height: 100%;
+      margin: 0;
+      padding: 0;
+    }
+  </style>
+  <style>@view-transition { navigation: auto; }</style>
+ </head>
+ <body class="min-h-full">
+  <div id="app" class="min-h-full flex flex-col p-6" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);"><!-- Header -->
+   <header class="text-center mb-6">
+    <h1 id="judul" class="text-4xl font-bold text-white mb-2">📚 Pencatatan Siswa Terlambat</h1>
+    <p id="nama-sekolah" class="text-xl text-white opacity-90">SMA Negeri Mojoagung</p>
+   </header><!-- Statistik -->
+   <div class="bg-white rounded-2xl shadow-2xl p-6 mb-6 max-w-6xl mx-auto w-full">
+    <h2 class="text-2xl font-bold text-gray-800 mb-4 text-center">📊 Statistik Keterlambatan</h2>
+    <div class="grid grid-cols-2 gap-4">
+     <div class="bg-gradient-to-br from-red-100 to-red-200 rounded-lg p-6 text-center">
+      <p class="text-4xl font-bold text-red-700 mb-1" id="total-hari-ini">0</p>
+      <p class="text-sm text-red-600 font-semibold">Hari Ini</p>
+     </div>
+     <div class="bg-gradient-to-br from-orange-100 to-orange-200 rounded-lg p-6 text-center">
+      <p class="text-4xl font-bold text-orange-700 mb-1" id="total-bulan-ini">0</p>
+      <p class="text-sm text-orange-600 font-semibold">Bulan Ini</p>
+     </div>
+    </div>
+   </div><!-- Pencarian Cepat -->
+   <div class="bg-white rounded-2xl shadow-2xl p-6 mb-6 max-w-6xl mx-auto w-full">
+    <h2 class="text-2xl font-bold text-gray-800 mb-4">🔍 Pencarian Cepat Siswa</h2>
+    <div class="grid grid-cols-2 gap-4"><select id="filter-kelas" class="px-4 py-3 border-2 border-gray-300 rounded-lg focus:outline-none focus:border-purple-500 transition-colors text-lg"> <option value="">Pilih Kelas</option> </select> <input type="number" id="search-absen" placeholder="Masukkan No. Absen..." min="1" class="px-4 py-3 border-2 border-gray-300 rounded-lg focus:outline-none focus:border-purple-500 transition-colors text-lg">
+    </div>
+    <div id="hasil-siswa" class="mt-4"></div><!-- Dropdown Alasan Terlambat -->
+    <div id="alasan-container" class="mt-4 hidden"><label for="alasan-terlambat" class="block text-sm font-semibold text-gray-700 mb-2">Alasan Terlambat:</label> <select id="alasan-terlambat" class="w-full px-4 py-3 border-2 border-gray-300 rounded-lg focus:outline-none focus:border-purple-500 transition-colors text-lg"> <option value="">Pilih Alasan Terlambat</option> <option value="Terlambat Bangun">Terlambat Bangun</option> <option value="Macet/Lalu Lintas Padat">Macet/Lalu Lintas Padat</option> <option value="Kendaraan Bermasalah">Kendaraan Bermasalah</option> <option value="Hujan Deras">Hujan Deras</option> <option value="Keperluan Keluarga">Keperluan Keluarga</option> <option value="Sakit">Sakit</option> <option value="Lainnya">Lainnya</option> </select>
+    </div>
+   </div><!-- Riwayat Keterlambatan -->
+   <div class="bg-white rounded-2xl shadow-2xl p-6 max-w-6xl mx-auto w-full">
+    <h2 class="text-2xl font-bold text-gray-800 mb-4">📋 Riwayat Keterlambatan</h2>
+    <div id="daftar-catatan" class="space-y-3 max-h-96 overflow-y-auto">
+     <p class="text-gray-500 text-center py-8">Belum ada catatan keterlambatan</p>
+    </div>
+   </div><!-- Toast Message -->
+   <div id="toast" class="fixed top-6 right-6 bg-green-600 text-white px-6 py-4 rounded-lg shadow-2xl hidden transition-all">
+    <p id="toast-message" class="font-semibold"></p>
+   </div>
+  </div>
+  <script>
+    const defaultConfig = {
+      judul_aplikasi: "Pencatatan Siswa Terlambat",
+      nama_sekolah: "SMA Negeri Mojoagung",
+      warna_utama: "#667eea",
+      warna_sekunder: "#764ba2",
+      warna_teks: "#1f2937",
+      warna_tombol: "#7c3aed",
+      warna_kartu: "#ffffff"
+    };
+
+
+    // Data siswa reference (static data) - 135 siswa
+    const dataSiswa = [
+      // Kelas X-A (35 siswa)
+      { id: 'XA001', nama: 'Ahmad Rizki Maulana', kelas: 'X-A', no_absen: '1', nis: '2024001' },
+      { id: 'XA002', nama: 'Siti Nurhaliza Azzahra', kelas: 'X-A', no_absen: '2', nis: '2024002' },
+      { id: 'XA003', nama: 'Budi Santoso Pratama', kelas: 'X-A', no_absen: '3', nis: '2024003' },
+      { id: 'XA004', nama: 'Devi Lestari Putri', kelas: 'X-A', no_absen: '4', nis: '2024004' },
+      { id: 'XA005', nama: 'Eko Prasetyo Nugroho', kelas: 'X-A', no_absen: '5', nis: '2024005' },
+      { id: 'XA006', nama: 'Fikri Rahman Hakim', kelas: 'X-A', no_absen: '6', nis: '2024006' },
+      { id: 'XA007', nama: 'Gina Amelia Safitri', kelas: 'X-A', no_absen: '7', nis: '2024007' },
+      { id: 'XA008', nama: 'Hasan Basri Al-Farisi', kelas: 'X-A', no_absen: '8', nis: '2024008' },
+      { id: 'XA009', nama: 'Indira Kusuma Wardani', kelas: 'X-A', no_absen: '9', nis: '2024009' },
+      { id: 'XA010', nama: 'Joko Widodo Susanto', kelas: 'X-A', no_absen: '10', nis: '2024010' },
+      { id: 'XA011', nama: 'Kirana Larasati Dewi', kelas: 'X-A', no_absen: '11', nis: '2024011' },
+      { id: 'XA012', nama: 'Lukman Hakim Akbar', kelas: 'X-A', no_absen: '12', nis: '2024012' },
+      { id: 'XA013', nama: 'Maya Sari Anggraini', kelas: 'X-A', no_absen: '13', nis: '2024013' },
+      { id: 'XA014', nama: 'Nanda Pratama Wijaya', kelas: 'X-A', no_absen: '14', nis: '2024014' },
+      { id: 'XA015', nama: 'Olivia Putri Maharani', kelas: 'X-A', no_absen: '15', nis: '2024015' },
+      { id: 'XA016', nama: 'Putra Andika Saputra', kelas: 'X-A', no_absen: '16', nis: '2024016' },
+      { id: 'XA017', nama: 'Qanita Salsabila', kelas: 'X-A', no_absen: '17', nis: '2024017' },
+      { id: 'XA018', nama: 'Reza Fahmi Ramadhan', kelas: 'X-A', no_absen: '18', nis: '2024018' },
+      { id: 'XA019', nama: 'Salma Khairunnisa', kelas: 'X-A', no_absen: '19', nis: '2024019' },
+      { id: 'XA020', nama: 'Taufan Nugraha', kelas: 'X-A', no_absen: '20', nis: '2024020' },
+      { id: 'XA021', nama: 'Ulfa Mariana', kelas: 'X-A', no_absen: '21', nis: '2024021' },
+      { id: 'XA022', nama: 'Valdo Saputra', kelas: 'X-A', no_absen: '22', nis: '2024022' },
+      { id: 'XA023', nama: 'Widya Lestari', kelas: 'X-A', no_absen: '23', nis: '2024023' },
+      { id: 'XA024', nama: 'Xavier Maulana', kelas: 'X-A', no_absen: '24', nis: '2024024' },
+      { id: 'XA025', nama: 'Yuni Kartika', kelas: 'X-A', no_absen: '25', nis: '2024025' },
+      { id: 'XA026', nama: 'Zulfikar Ahmad', kelas: 'X-A', no_absen: '26', nis: '2024026' },
+      { id: 'XA027', nama: 'Alif Ramadhan', kelas: 'X-A', no_absen: '27', nis: '2024027' },
+      { id: 'XA028', nama: 'Bella Aulia', kelas: 'X-A', no_absen: '28', nis: '2024028' },
+      { id: 'XA029', nama: 'Candra Wijaya', kelas: 'X-A', no_absen: '29', nis: '2024029' },
+      { id: 'XA030', nama: 'Diana Putri', kelas: 'X-A', no_absen: '30', nis: '2024030' },
+      { id: 'XA031', nama: 'Endra Gunawan', kelas: 'X-A', no_absen: '31', nis: '2024031' },
+      { id: 'XA032', nama: 'Fina Anggraini', kelas: 'X-A', no_absen: '32', nis: '2024032' },
+      { id: 'XA033', nama: 'Gilang Permana', kelas: 'X-A', no_absen: '33', nis: '2024033' },
+      { id: 'XA034', nama: 'Hani Rahmawati', kelas: 'X-A', no_absen: '34', nis: '2024034' },
+      { id: 'XA035', nama: 'Irwan Setiawan', kelas: 'X-A', no_absen: '35', nis: '2024035' },
+      
+      // Kelas X-B (35 siswa)
+      { id: 'XB001', nama: 'Fajar Maulana Ibrahim', kelas: 'X-B', no_absen: '1', nis: '2024036' },
+      { id: 'XB002', nama: 'Gita Savitri Devi', kelas: 'X-B', no_absen: '2', nis: '2024037' },
+      { id: 'XB003', nama: 'Hadi Wijaya Kusuma', kelas: 'X-B', no_absen: '3', nis: '2024038' },
+      { id: 'XB004', nama: 'Indah Permata Sari', kelas: 'X-B', no_absen: '4', nis: '2024039' },
+      { id: 'XB005', nama: 'Joko Susilo Bambang', kelas: 'X-B', no_absen: '5', nis: '2024040' },
+      { id: 'XB006', nama: 'Kartika Sari Wulan', kelas: 'X-B', no_absen: '6', nis: '2024041' },
+      { id: 'XB007', nama: 'Lutfi Ramadhan Putra', kelas: 'X-B', no_absen: '7', nis: '2024042' },
+      { id: 'XB008', nama: 'Mega Wati Kusuma', kelas: 'X-B', no_absen: '8', nis: '2024043' },
+      { id: 'XB009', nama: 'Nurul Hidayah Fitri', kelas: 'X-B', no_absen: '9', nis: '2024044' },
+      { id: 'XB010', nama: 'Omar Syahputra', kelas: 'X-B', no_absen: '10', nis: '2024045' },
+      { id: 'XB011', nama: 'Putri Ayu Lestari', kelas: 'X-B', no_absen: '11', nis: '2024046' },
+      { id: 'XB012', nama: 'Qasim Fauzan Ahmad', kelas: 'X-B', no_absen: '12', nis: '2024047' },
+      { id: 'XB013', nama: 'Rina Melati Putri', kelas: 'X-B', no_absen: '13', nis: '2024048' },
+      { id: 'XB014', nama: 'Satrio Piningit Jaya', kelas: 'X-B', no_absen: '14', nis: '2024049' },
+      { id: 'XB015', nama: 'Tika Ramadani', kelas: 'X-B', no_absen: '15', nis: '2024050' },
+      { id: 'XB016', nama: 'Ujang Suryadi', kelas: 'X-B', no_absen: '16', nis: '2024051' },
+      { id: 'XB017', nama: 'Viona Angelia', kelas: 'X-B', no_absen: '17', nis: '2024052' },
+      { id: 'XB018', nama: 'Wawan Setiawan', kelas: 'X-B', no_absen: '18', nis: '2024053' },
+      { id: 'XB019', nama: 'Xaviera Putri', kelas: 'X-B', no_absen: '19', nis: '2024054' },
+      { id: 'XB020', nama: 'Yusuf Mahendra', kelas: 'X-B', no_absen: '20', nis: '2024055' },
+      { id: 'XB021', nama: 'Zainal Abidin', kelas: 'X-B', no_absen: '21', nis: '2024056' },
+      { id: 'XB022', nama: 'Annisa Rahmah', kelas: 'X-B', no_absen: '22', nis: '2024057' },
+      { id: 'XB023', nama: 'Bambang Irawan', kelas: 'X-B', no_absen: '23', nis: '2024058' },
+      { id: 'XB024', nama: 'Cindy Permata', kelas: 'X-B', no_absen: '24', nis: '2024059' },
+      { id: 'XB025', nama: 'Dedi Kurniawan', kelas: 'X-B', no_absen: '25', nis: '2024060' },
+      { id: 'XB026', nama: 'Elvi Susanti', kelas: 'X-B', no_absen: '26', nis: '2024061' },
+      { id: 'XB027', nama: 'Fahmi Alamsyah', kelas: 'X-B', no_absen: '27', nis: '2024062' },
+      { id: 'XB028', nama: 'Ghina Ramadhani', kelas: 'X-B', no_absen: '28', nis: '2024063' },
+      { id: 'XB029', nama: 'Hendra Saputra', kelas: 'X-B', no_absen: '29', nis: '2024064' },
+      { id: 'XB030', nama: 'Ita Purnamasari', kelas: 'X-B', no_absen: '30', nis: '2024065' },
+      { id: 'XB031', nama: 'Jihan Maulida', kelas: 'X-B', no_absen: '31', nis: '2024066' },
+      { id: 'XB032', nama: 'Krisna Wijaya', kelas: 'X-B', no_absen: '32', nis: '2024067' },
+      { id: 'XB033', nama: 'Lala Widianti', kelas: 'X-B', no_absen: '33', nis: '2024068' },
+      { id: 'XB034', nama: 'Muhamad Rizal', kelas: 'X-B', no_absen: '34', nis: '2024069' },
+      { id: 'XB035', nama: 'Nita Safitri', kelas: 'X-B', no_absen: '35', nis: '2024070' },
+      
+      // Kelas X-C (35 siswa)
+      { id: 'XC001', nama: 'Usman Firdaus', kelas: 'X-C', no_absen: '1', nis: '2024071' },
+      { id: 'XC002', nama: 'Vira Angelia Putri', kelas: 'X-C', no_absen: '2', nis: '2024072' },
+      { id: 'XC003', nama: 'Wahyu Nugroho Adi', kelas: 'X-C', no_absen: '3', nis: '2024073' },
+      { id: 'XC004', nama: 'Xena Zahra Amira', kelas: 'X-C', no_absen: '4', nis: '2024074' },
+      { id: 'XC005', nama: 'Yoga Pratama Jaya', kelas: 'X-C', no_absen: '5', nis: '2024075' },
+      { id: 'XC006', nama: 'Zahra Aulia Rahma', kelas: 'X-C', no_absen: '6', nis: '2024076' },
+      { id: 'XC007', nama: 'Arief Budiman', kelas: 'X-C', no_absen: '7', nis: '2024077' },
+      { id: 'XC008', nama: 'Bella Safira Nur', kelas: 'X-C', no_absen: '8', nis: '2024078' },
+      { id: 'XC009', nama: 'Citra Dewi Anggun', kelas: 'X-C', no_absen: '9', nis: '2024079' },
+      { id: 'XC010', nama: 'Dimas Prakoso Aji', kelas: 'X-C', no_absen: '10', nis: '2024080' },
+      { id: 'XC011', nama: 'Elsa Kartika Sari', kelas: 'X-C', no_absen: '11', nis: '2024081' },
+      { id: 'XC012', nama: 'Farel Hidayat', kelas: 'X-C', no_absen: '12', nis: '2024082' },
+      { id: 'XC013', nama: 'Gisella Anastasia', kelas: 'X-C', no_absen: '13', nis: '2024083' },
+      { id: 'XC014', nama: 'Hafiz Muhammad', kelas: 'X-C', no_absen: '14', nis: '2024084' },
+      { id: 'XC015', nama: 'Intan Permata', kelas: 'X-C', no_absen: '15', nis: '2024085' },
+      { id: 'XC016', nama: 'Jaka Tingkir', kelas: 'X-C', no_absen: '16', nis: '2024086' },
+      { id: 'XC017', nama: 'Karina Salim', kelas: 'X-C', no_absen: '17', nis: '2024087' },
+      { id: 'XC018', nama: 'Lingga Purnama', kelas: 'X-C', no_absen: '18', nis: '2024088' },
+      { id: 'XC019', nama: 'Melinda Sari', kelas: 'X-C', no_absen: '19', nis: '2024089' },
+      { id: 'XC020', nama: 'Novan Pradipta', kelas: 'X-C', no_absen: '20', nis: '2024090' },
+      { id: 'XC021', nama: 'Olivia Rahman', kelas: 'X-C', no_absen: '21', nis: '2024091' },
+      { id: 'XC022', nama: 'Pandu Kusuma', kelas: 'X-C', no_absen: '22', nis: '2024092' },
+      { id: 'XC023', nama: 'Qonita Zahira', kelas: 'X-C', no_absen: '23', nis: '2024093' },
+      { id: 'XC024', nama: 'Raden Wijaya', kelas: 'X-C', no_absen: '24', nis: '2024094' },
+      { id: 'XC025', nama: 'Sinta Dewi', kelas: 'X-C', no_absen: '25', nis: '2024095' },
+      { id: 'XC026', nama: 'Teguh Santoso', kelas: 'X-C', no_absen: '26', nis: '2024096' },
+      { id: 'XC027', nama: 'Ulfa Marwah', kelas: 'X-C', no_absen: '27', nis: '2024097' },
+      { id: 'XC028', nama: 'Valdo Pratama', kelas: 'X-C', no_absen: '28', nis: '2024098' },
+      { id: 'XC029', nama: 'Wulan Dari', kelas: 'X-C', no_absen: '29', nis: '2024099' },
+      { id: 'XC030', nama: 'Yogi Saputra', kelas: 'X-C', no_absen: '30', nis: '2024100' },
+      { id: 'XC031', nama: 'Zara Amelia', kelas: 'X-C', no_absen: '31', nis: '2024101' },
+      { id: 'XC032', nama: 'Agung Nugroho', kelas: 'X-C', no_absen: '32', nis: '2024102' },
+      { id: 'XC033', nama: 'Bunga Lestari', kelas: 'X-C', no_absen: '33', nis: '2024103' },
+      { id: 'XC034', nama: 'Cahyo Widodo', kelas: 'X-C', no_absen: '34', nis: '2024104' },
+      { id: 'XC035', nama: 'Dina Mariana', kelas: 'X-C', no_absen: '35', nis: '2024105' },
+      
+      // Kelas XI-A (35 siswa)
+      { id: 'XIA001', nama: 'Putra Mahendra Kusuma', kelas: 'XI-A', no_absen: '1', nis: '2023001' },
+      { id: 'XIA002', nama: 'Qori Anisa Maharani', kelas: 'XI-A', no_absen: '2', nis: '2023002' },
+      { id: 'XIA003', nama: 'Rama Doni Saputra', kelas: 'XI-A', no_absen: '3', nis: '2023003' },
+      { id: 'XIA004', nama: 'Sari Wulandari Putri', kelas: 'XI-A', no_absen: '4', nis: '2023004' },
+      { id: 'XIA005', nama: 'Taufik Hidayat Rahman', kelas: 'XI-A', no_absen: '5', nis: '2023005' },
+      { id: 'XIA006', nama: 'Umi Salamah', kelas: 'XI-A', no_absen: '6', nis: '2023006' },
+      { id: 'XIA007', nama: 'Vino Bastian', kelas: 'XI-A', no_absen: '7', nis: '2023007' },
+      { id: 'XIA008', nama: 'Winda Safitri', kelas: 'XI-A', no_absen: '8', nis: '2023008' },
+      { id: 'XIA009', nama: 'Xavier Gunawan', kelas: 'XI-A', no_absen: '9', nis: '2023009' },
+      { id: 'XIA010', nama: 'Yanti Kusuma', kelas: 'XI-A', no_absen: '10', nis: '2023010' },
+      { id: 'XIA011', nama: 'Zaki Mubarak', kelas: 'XI-A', no_absen: '11', nis: '2023011' },
+      { id: 'XIA012', nama: 'Aliya Putri', kelas: 'XI-A', no_absen: '12', nis: '2023012' },
+      { id: 'XIA013', nama: 'Bagas Permana', kelas: 'XI-A', no_absen: '13', nis: '2023013' },
+      { id: 'XIA014', nama: 'Chelsea Olivia', kelas: 'XI-A', no_absen: '14', nis: '2023014' },
+      { id: 'XIA015', nama: 'Daffa Raihan', kelas: 'XI-A', no_absen: '15', nis: '2023015' },
+      { id: 'XIA016', nama: 'Eka Wijaya', kelas: 'XI-A', no_absen: '16', nis: '2023016' },
+      { id: 'XIA017', nama: 'Fanny Ghassani', kelas: 'XI-A', no_absen: '17', nis: '2023017' },
+      { id: 'XIA018', nama: 'Galih Prabowo', kelas: 'XI-A', no_absen: '18', nis: '2023018' },
+      { id: 'XIA019', nama: 'Hana Saraswati', kelas: 'XI-A', no_absen: '19', nis: '2023019' },
+      { id: 'XIA020', nama: 'Ivan Setiawan', kelas: 'XI-A', no_absen: '20', nis: '2023020' },
+      { id: 'XIA021', nama: 'Julia Perez', kelas: 'XI-A', no_absen: '21', nis: '2023021' },
+      { id: 'XIA022', nama: 'Karina Nadila', kelas: 'XI-A', no_absen: '22', nis: '2023022' },
+      { id: 'XIA023', nama: 'Lutfi Agizal', kelas: 'XI-A', no_absen: '23', nis: '2023023' },
+      { id: 'XIA024', nama: 'Mila Karmila', kelas: 'XI-A', no_absen: '24', nis: '2023024' },
+      { id: 'XIA025', nama: 'Nanda Arsyinta', kelas: 'XI-A', no_absen: '25', nis: '2023025' },
+      { id: 'XIA026', nama: 'Oscar Prambudi', kelas: 'XI-A', no_absen: '26', nis: '2023026' },
+      { id: 'XIA027', nama: 'Putri Marino', kelas: 'XI-A', no_absen: '27', nis: '2023027' },
+      { id: 'XIA028', nama: 'Qinthara Andini', kelas: 'XI-A', no_absen: '28', nis: '2023028' },
+      { id: 'XIA029', nama: 'Rafi Pangestu', kelas: 'XI-A', no_absen: '29', nis: '2023029' },
+      { id: 'XIA030', nama: 'Saskia Dewi', kelas: 'XI-A', no_absen: '30', nis: '2023030' },
+      { id: 'XIA031', nama: 'Tania Nadira', kelas: 'XI-A', no_absen: '31', nis: '2023031' },
+      { id: 'XIA032', nama: 'Ulung Prasetyo', kelas: 'XI-A', no_absen: '32', nis: '2023032' },
+      { id: 'XIA033', nama: 'Vika Melinda', kelas: 'XI-A', no_absen: '33', nis: '2023033' },
+      { id: 'XIA034', nama: 'Wisnu Wardana', kelas: 'XI-A', no_absen: '34', nis: '2023034' },
+      { id: 'XIA035', nama: 'Yunita Sari', kelas: 'XI-A', no_absen: '35', nis: '2023035' },
+      
+      // Kelas XI-B (35 siswa)
+      { id: 'XIB001', nama: 'Umar Bakri Abdullah', kelas: 'XI-B', no_absen: '1', nis: '2023036' },
+      { id: 'XIB002', nama: 'Vina Amalia Rizki', kelas: 'XI-B', no_absen: '2', nis: '2023037' },
+      { id: 'XIB003', nama: 'Wahyu Nugroho Adi', kelas: 'XI-B', no_absen: '3', nis: '2023038' },
+      { id: 'XIB004', nama: 'Xena Zahra Putri', kelas: 'XI-B', no_absen: '4', nis: '2023039' },
+      { id: 'XIB005', nama: 'Yoga Pratama Wijaya', kelas: 'XI-B', no_absen: '5', nis: '2023040' },
+      { id: 'XIB006', nama: 'Zahra Aulia Sari', kelas: 'XI-B', no_absen: '6', nis: '2023041' },
+      { id: 'XIB007', nama: 'Andi Setiawan', kelas: 'XI-B', no_absen: '7', nis: '2023042' },
+      { id: 'XIB008', nama: 'Bella Safira', kelas: 'XI-B', no_absen: '8', nis: '2023043' },
+      { id: 'XIB009', nama: 'Citra Dewi', kelas: 'XI-B', no_absen: '9', nis: '2023044' },
+      { id: 'XIB010', nama: 'Dimas Prakoso', kelas: 'XI-B', no_absen: '10', nis: '2023045' },
+      { id: 'XIB011', nama: 'Elisa Kartika', kelas: 'XI-B', no_absen: '11', nis: '2023046' },
+      { id: 'XIB012', nama: 'Farhan Ahmad', kelas: 'XI-B', no_absen: '12', nis: '2023047' },
+      { id: 'XIB013', nama: 'Gina Valentina', kelas: 'XI-B', no_absen: '13', nis: '2023048' },
+      { id: 'XIB014', nama: 'Hendra Gunawan', kelas: 'XI-B', no_absen: '14', nis: '2023049' },
+      { id: 'XIB015', nama: 'Irma Suryani', kelas: 'XI-B', no_absen: '15', nis: '2023050' },
+      { id: 'XIB016', nama: 'Joko Anwar', kelas: 'XI-B', no_absen: '16', nis: '2023051' },
+      { id: 'XIB017', nama: 'Keisha Alvaro', kelas: 'XI-B', no_absen: '17', nis: '2023052' },
+      { id: 'XIB018', nama: 'Linggar Jati', kelas: 'XI-B', no_absen: '18', nis: '2023053' },
+      { id: 'XIB019', nama: 'Mega Iskanti', kelas: 'XI-B', no_absen: '19', nis: '2023054' },
+      { id: 'XIB020', nama: 'Nanda Puspita', kelas: 'XI-B', no_absen: '20', nis: '2023055' },
+      { id: 'XIB021', nama: 'Omar Sharif', kelas: 'XI-B', no_absen: '21', nis: '2023056' },
+      { id: 'XIB022', nama: 'Prisilla Salsabila', kelas: 'XI-B', no_absen: '22', nis: '2023057' },
+      { id: 'XIB023', nama: 'Qorry Sandioriva', kelas: 'XI-B', no_absen: '23', nis: '2023058' },
+      { id: 'XIB024', nama: 'Randy Martin', kelas: 'XI-B', no_absen: '24', nis: '2023059' },
+      { id: 'XIB025', nama: 'Syifa Melinda', kelas: 'XI-B', no_absen: '25', nis: '2023060' },
+      { id: 'XIB026', nama: 'Tomi Sudrajat', kelas: 'XI-B', no_absen: '26', nis: '2023061' },
+      { id: 'XIB027', nama: 'Vania Larissa', kelas: 'XI-B', no_absen: '27', nis: '2023062' },
+      { id: 'XIB028', nama: 'Wahid Qasim', kelas: 'XI-B', no_absen: '28', nis: '2023063' },
+      { id: 'XIB029', nama: 'Yasmin Wildani', kelas: 'XI-B', no_absen: '29', nis: '2023064' },
+      { id: 'XIB030', nama: 'Zalfa Aurellia', kelas: 'XI-B', no_absen: '30', nis: '2023065' },
+      { id: 'XIB031', nama: 'Ahmad Dhani', kelas: 'XI-B', no_absen: '31', nis: '2023066' },
+      { id: 'XIB032', nama: 'Bunga Jelitha', kelas: 'XI-B', no_absen: '32', nis: '2023067' },
+      { id: 'XIB033', nama: 'Cakra Khan', kelas: 'XI-B', no_absen: '33', nis: '2023068' },
+      { id: 'XIB034', nama: 'Dewi Perssik', kelas: 'XI-B', no_absen: '34', nis: '2023069' },
+      { id: 'XIB035', nama: 'Eko Patrio', kelas: 'XI-B', no_absen: '35', nis: '2023070' },
+      
+      // Kelas XI-C (35 siswa)
+      { id: 'XIC001', nama: 'Jefri Nichol', kelas: 'XI-C', no_absen: '1', nis: '2023071' },
+      { id: 'XIC002', nama: 'Kiara Putri', kelas: 'XI-C', no_absen: '2', nis: '2023072' },
+      { id: 'XIC003', nama: 'Lukman Hakim', kelas: 'XI-C', no_absen: '3', nis: '2023073' },
+      { id: 'XIC004', nama: 'Maudy Ayunda', kelas: 'XI-C', no_absen: '4', nis: '2023074' },
+      { id: 'XIC005', nama: 'Naufal Azzam', kelas: 'XI-C', no_absen: '5', nis: '2023075' },
+      { id: 'XIC006', nama: 'Okta Permana', kelas: 'XI-C', no_absen: '6', nis: '2023076' },
+      { id: 'XIC007', nama: 'Prilly Latuconsina', kelas: 'XI-C', no_absen: '7', nis: '2023077' },
+      { id: 'XIC008', nama: 'Qiara Azzahra', kelas: 'XI-C', no_absen: '8', nis: '2023078' },
+      { id: 'XIC009', nama: 'Rafa Athallah', kelas: 'XI-C', no_absen: '9', nis: '2023079' },
+      { id: 'XIC010', nama: 'Syifa Hadju', kelas: 'XI-C', no_absen: '10', nis: '2023080' },
+      { id: 'XIC011', nama: 'Tara Basro', kelas: 'XI-C', no_absen: '11', nis: '2023081' },
+      { id: 'XIC012', nama: 'Udin Sedunia', kelas: 'XI-C', no_absen: '12', nis: '2023082' },
+      { id: 'XIC013', nama: 'Valerie Thomas', kelas: 'XI-C', no_absen: '13', nis: '2023083' },
+      { id: 'XIC014', nama: 'Wildan Alamsyah', kelas: 'XI-C', no_absen: '14', nis: '2023084' },
+      { id: 'XIC015', nama: 'Yasmin Napper', kelas: 'XI-C', no_absen: '15', nis: '2023085' },
+      { id: 'XIC016', nama: 'Zainal Muttaqin', kelas: 'XI-C', no_absen: '16', nis: '2023086' },
+      { id: 'XIC017', nama: 'Ani Yudhoyono', kelas: 'XI-C', no_absen: '17', nis: '2023087' },
+      { id: 'XIC018', nama: 'Bima Sakti', kelas: 'XI-C', no_absen: '18', nis: '2023088' },
+      { id: 'XIC019', nama: 'Cinta Penelope', kelas: 'XI-C', no_absen: '19', nis: '2023089' },
+      { id: 'XIC020', nama: 'Dicky Chandra', kelas: 'XI-C', no_absen: '20', nis: '2023090' },
+      { id: 'XIC021', nama: 'Evi Masamba', kelas: 'XI-C', no_absen: '21', nis: '2023091' },
+      { id: 'XIC022', nama: 'Fahri Hamzah', kelas: 'XI-C', no_absen: '22', nis: '2023092' },
+      { id: 'XIC023', nama: 'Gita Gutawa', kelas: 'XI-C', no_absen: '23', nis: '2023093' },
+      { id: 'XIC024', nama: 'Hamish Daud', kelas: 'XI-C', no_absen: '24', nis: '2023094' },
+      { id: 'XIC025', nama: 'Isyana Sarasvati', kelas: 'XI-C', no_absen: '25', nis: '2023095' },
+      { id: 'XIC026', nama: 'Judika Sihotang', kelas: 'XI-C', no_absen: '26', nis: '2023096' },
+      { id: 'XIC027', nama: 'Krisdayanti Anwar', kelas: 'XI-C', no_absen: '27', nis: '2023097' },
+      { id: 'XIC028', nama: 'Lyodra Ginting', kelas: 'XI-C', no_absen: '28', nis: '2023098' },
+      { id: 'XIC029', nama: 'Mahalini Raharja', kelas: 'XI-C', no_absen: '29', nis: '2023099' },
+      { id: 'XIC030', nama: 'Nia Ramadhani', kelas: 'XI-C', no_absen: '30', nis: '2023100' },
+      { id: 'XIC031', nama: 'Olla Ramlan', kelas: 'XI-C', no_absen: '31', nis: '2023101' },
+      { id: 'XIC032', nama: 'Pasha Ungu', kelas: 'XI-C', no_absen: '32', nis: '2023102' },
+      { id: 'XIC033', nama: 'Queen Rizky', kelas: 'XI-C', no_absen: '33', nis: '2023103' },
+      { id: 'XIC034', nama: 'Ridwan Kamil', kelas: 'XI-C', no_absen: '34', nis: '2023104' },
+      { id: 'XIC035', nama: 'Sandra Dewi', kelas: 'XI-C', no_absen: '35', nis: '2023105' },
+      
+      // Kelas XII-A (35 siswa)
+      { id: 'XIIA001', nama: 'Eka Surya Pratama', kelas: 'XII-A', no_absen: '1', nis: '2022001' },
+      { id: 'XIIA002', nama: 'Fitri Handayani Putri', kelas: 'XII-A', no_absen: '2', nis: '2022002' },
+      { id: 'XIIA003', nama: 'Galih Pratama Kusuma', kelas: 'XII-A', no_absen: '3', nis: '2022003' },
+      { id: 'XIIA004', nama: 'Hana Safitri Dewi', kelas: 'XII-A', no_absen: '4', nis: '2022004' },
+      { id: 'XIIA005', nama: 'Irfan Maulana Yusuf', kelas: 'XII-A', no_absen: '5', nis: '2022005' },
+      { id: 'XIIA006', nama: 'Jasmine Azzahra', kelas: 'XII-A', no_absen: '6', nis: '2022006' },
+      { id: 'XIIA007', nama: 'Kevin Anggara', kelas: 'XII-A', no_absen: '7', nis: '2022007' },
+      { id: 'XIIA008', nama: 'Luna Maya', kelas: 'XII-A', no_absen: '8', nis: '2022008' },
+      { id: 'XIIA009', nama: 'Muhammad Iqbal', kelas: 'XII-A', no_absen: '9', nis: '2022009' },
+      { id: 'XIIA010', nama: 'Nabila Putri', kelas: 'XII-A', no_absen: '10', nis: '2022010' },
+      { id: 'XIIA011', nama: 'Oscar Lawalata', kelas: 'XII-A', no_absen: '11', nis: '2022011' },
+      { id: 'XIIA012', nama: 'Prameswari Devi', kelas: 'XII-A', no_absen: '12', nis: '2022012' },
+      { id: 'XIIA013', nama: 'Qonita Azzahra', kelas: 'XII-A', no_absen: '13', nis: '2022013' },
+      { id: 'XIIA014', nama: 'Randy Pangalila', kelas: 'XII-A', no_absen: '14', nis: '2022014' },
+      { id: 'XIIA015', nama: 'Salsabila Adriani', kelas: 'XII-A', no_absen: '15', nis: '2022015' },
+      { id: 'XIIA016', nama: 'Tora Sudiro', kelas: 'XII-A', no_absen: '16', nis: '2022016' },
+      { id: 'XIIA017', nama: 'Uthe Melinda', kelas: 'XII-A', no_absen: '17', nis: '2022017' },
+      { id: 'XIIA018', nama: 'Vincent Rompies', kelas: 'XII-A', no_absen: '18', nis: '2022018' },
+      { id: 'XIIA019', nama: 'Widuri Puteri', kelas: 'XII-A', no_absen: '19', nis: '2022019' },
+      { id: 'XIIA020', nama: 'Yolanda Kartika', kelas: 'XII-A', no_absen: '20', nis: '2022020' },
+      { id: 'XIIA021', nama: 'Zaskia Gotik', kelas: 'XII-A', no_absen: '21', nis: '2022021' },
+      { id: 'XIIA022', nama: 'Ariel Tatum', kelas: 'XII-A', no_absen: '22', nis: '2022022' },
+      { id: 'XIIA023', nama: 'Billy Syahputra', kelas: 'XII-A', no_absen: '23', nis: '2022023' },
+      { id: 'XIIA024', nama: 'Cut Meyriska', kelas: 'XII-A', no_absen: '24', nis: '2022024' },
+      { id: 'XIIA025', nama: 'Denny Cagur', kelas: 'XII-A', no_absen: '25', nis: '2022025' },
+      { id: 'XIIA026', nama: 'Epy Kusnandar', kelas: 'XII-A', no_absen: '26', nis: '2022026' },
+      { id: 'XIIA027', nama: 'Fedi Nuril', kelas: 'XII-A', no_absen: '27', nis: '2022027' },
+      { id: 'XIIA028', nama: 'Gading Marten', kelas: 'XII-A', no_absen: '28', nis: '2022028' },
+      { id: 'XIIA029', nama: 'Hot Gadis', kelas: 'XII-A', no_absen: '29', nis: '2022029' },
+      { id: 'XIIA030', nama: 'Ivan Gunawan', kelas: 'XII-A', no_absen: '30', nis: '2022030' },
+      { id: 'XIIA031', nama: 'Jessica Iskandar', kelas: 'XII-A', no_absen: '31', nis: '2022031' },
+      { id: 'XIIA032', nama: 'Kiwil Komeng', kelas: 'XII-A', no_absen: '32', nis: '2022032' },
+      { id: 'XIIA033', nama: 'Laudya Cynthia', kelas: 'XII-A', no_absen: '33', nis: '2022033' },
+      { id: 'XIIA034', nama: 'Marsha Aruan', kelas: 'XII-A', no_absen: '34', nis: '2022034' },
+      { id: 'XIIA035', nama: 'Nikita Willy', kelas: 'XII-A', no_absen: '35', nis: '2022035' },
+      
+      // Kelas XII-B (35 siswa)
+      { id: 'XIIB001', nama: 'Jihan Kamila Azzahra', kelas: 'XII-B', no_absen: '1', nis: '2022036' },
+      { id: 'XIIB002', nama: 'Kemal Fajri Rahman', kelas: 'XII-B', no_absen: '2', nis: '2022037' },
+      { id: 'XIIB003', nama: 'Lina Marlina Putri', kelas: 'XII-B', no_absen: '3', nis: '2022038' },
+      { id: 'XIIB004', nama: 'Miftah Farid Akbar', kelas: 'XII-B', no_absen: '4', nis: '2022039' },
+      { id: 'XIIB005', nama: 'Nisa Rahma Wati', kelas: 'XII-B', no_absen: '5', nis: '2022040' },
+      { id: 'XIIB006', nama: 'Oki Setiana Dewi', kelas: 'XII-B', no_absen: '6', nis: '2022041' },
+      { id: 'XIIB007', nama: 'Putri Ayu Sikawindah', kelas: 'XII-B', no_absen: '7', nis: '2022042' },
+      { id: 'XIIB008', nama: 'Raffi Ahmad', kelas: 'XII-B', no_absen: '8', nis: '2022043' },
+      { id: 'XIIB009', nama: 'Syahrini Putri', kelas: 'XII-B', no_absen: '9', nis: '2022044' },
+      { id: 'XIIB010', nama: 'Teguh Sugiarto', kelas: 'XII-B', no_absen: '10', nis: '2022045' },
+      { id: 'XIIB011', nama: 'Ussy Sulistiawaty', kelas: 'XII-B', no_absen: '11', nis: '2022046' },
+      { id: 'XIIB012', nama: 'Vicky Prasetyo', kelas: 'XII-B', no_absen: '12', nis: '2022047' },
+      { id: 'XIIB013', nama: 'Wulan Guritno', kelas: 'XII-B', no_absen: '13', nis: '2022048' },
+      { id: 'XIIB014', nama: 'Yuki Kato', kelas: 'XII-B', no_absen: '14', nis: '2022049' },
+      { id: 'XIIB015', nama: 'Zaskia Adya Mecca', kelas: 'XII-B', no_absen: '15', nis: '2022050' },
+      { id: 'XIIB016', nama: 'Agnes Monica', kelas: 'XII-B', no_absen: '16', nis: '2022051' },
+      { id: 'XIIB017', nama: 'Boy William', kelas: 'XII-B', no_absen: '17', nis: '2022052' },
+      { id: 'XIIB018', nama: 'Coboy Junior', kelas: 'XII-B', no_absen: '18', nis: '2022053' },
+      { id: 'XIIB019', nama: 'Dewi Sandra', kelas: 'XII-B', no_absen: '19', nis: '2022054' },
+      { id: 'XIIB020', nama: 'Ernest Prakasa', kelas: 'XII-B', no_absen: '20', nis: '2022055' },
+      { id: 'XIIB021', nama: 'Ferdy Hasan', kelas: 'XII-B', no_absen: '21', nis: '2022056' },
+      { id: 'XIIB022', nama: 'Gritte Agatha', kelas: 'XII-B', no_absen: '22', nis: '2022057' },
+      { id: 'XIIB023', nama: 'Herjunot Ali', kelas: 'XII-B', no_absen: '23', nis: '2022058' },
+      { id: 'XIIB024', nama: 'Irish Bella', kelas: 'XII-B', no_absen: '24', nis: '2022059' },
+      { id: 'XIIB025', nama: 'Joe Taslim', kelas: 'XII-B', no_absen: '25', nis: '2022060' },
+      { id: 'XIIB026', nama: 'Krisdayanti Indah', kelas: 'XII-B', no_absen: '26', nis: '2022061' },
+      { id: 'XIIB027', nama: 'Lucinta Luna', kelas: 'XII-B', no_absen: '27', nis: '2022062' },
+      { id: 'XIIB028', nama: 'Mulan Jameela', kelas: 'XII-B', no_absen: '28', nis: '2022063' },
+      { id: 'XIIB029', nama: 'Nagita Slavina', kelas: 'XII-B', no_absen: '29', nis: '2022064' },
+      { id: 'XIIB030', nama: 'Olga Syahputra', kelas: 'XII-B', no_absen: '30', nis: '2022065' },
+      { id: 'XIIB031', nama: 'Paula Verhoeven', kelas: 'XII-B', no_absen: '31', nis: '2022066' },
+      { id: 'XIIB032', nama: 'Raisa Andriana', kelas: 'XII-B', no_absen: '32', nis: '2022067' },
+      { id: 'XIIB033', nama: 'Sule Sutisna', kelas: 'XII-B', no_absen: '33', nis: '2022068' },
+      { id: 'XIIB034', nama: 'Titi Kamal', kelas: 'XII-B', no_absen: '34', nis: '2022069' },
+      { id: 'XIIB035', nama: 'Valerie Wijaya', kelas: 'XII-B', no_absen: '35', nis: '2022070' },
+      
+      // Kelas XII-C (35 siswa)
+      { id: 'XIIC001', nama: 'Oki Permana Jaya', kelas: 'XII-C', no_absen: '1', nis: '2022071' },
+      { id: 'XIIC002', nama: 'Putri Ayu Lestari', kelas: 'XII-C', no_absen: '2', nis: '2022072' },
+      { id: 'XIIC003', nama: 'Rafi Ahmad Pratama', kelas: 'XII-C', no_absen: '3', nis: '2022073' },
+      { id: 'XIIC004', nama: 'Salsa Bella Hadid', kelas: 'XII-C', no_absen: '4', nis: '2022074' },
+      { id: 'XIIC005', nama: 'Toni Kurniawan Putra', kelas: 'XII-C', no_absen: '5', nis: '2022075' },
+      { id: 'XIIC006', nama: 'Ulfa Dwiyanti', kelas: 'XII-C', no_absen: '6', nis: '2022076' },
+      { id: 'XIIC007', nama: 'Verrel Bramasta', kelas: 'XII-C', no_absen: '7', nis: '2022077' },
+      { id: 'XIIC008', nama: 'Widi Mulia', kelas: 'XII-C', no_absen: '8', nis: '2022078' },
+      { id: 'XIIC009', nama: 'Xabiru Ayang', kelas: 'XII-C', no_absen: '9', nis: '2022079' },
+      { id: 'XIIC010', nama: 'Yura Yunita', kelas: 'XII-C', no_absen: '10', nis: '2022080' },
+      { id: 'XIIC011', nama: 'Zidan Alatas', kelas: 'XII-C', no_absen: '11', nis: '2022081' },
+      { id: 'XIIC012', nama: 'Arya Saloka', kelas: 'XII-C', no_absen: '12', nis: '2022082' },
+      { id: 'XIIC013', nama: 'Bunga Citra Lestari', kelas: 'XII-C', no_absen: '13', nis: '2022083' },
+      { id: 'XIIC014', nama: 'Cinta Laura', kelas: 'XII-C', no_absen: '14', nis: '2022084' },
+      { id: 'XIIC015', nama: 'Deddy Corbuzier', kelas: 'XII-C', no_absen: '15', nis: '2022085' },
+      { id: 'XIIC016', nama: 'Enzy Storia', kelas: 'XII-C', no_absen: '16', nis: '2022086' },
+      { id: 'XIIC017', nama: 'Fendy Chow', kelas: 'XII-C', no_absen: '17', nis: '2022087' },
+      { id: 'XIIC018', nama: 'Gisel Anastasia', kelas: 'XII-C', no_absen: '18', nis: '2022088' },
+      { id: 'XIIC019', nama: 'Hamish Alwi', kelas: 'XII-C', no_absen: '19', nis: '2022089' },
+      { id: 'XIIC020', nama: 'Iko Uwais', kelas: 'XII-C', no_absen: '20', nis: '2022090' },
+      { id: 'XIIC021', nama: 'Julie Estelle', kelas: 'XII-C', no_absen: '21', nis: '2022091' },
+      { id: 'XIIC022', nama: 'Kevin Julio', kelas: 'XII-C', no_absen: '22', nis: '2022092' },
+      { id: 'XIIC023', nama: 'Lesti Kejora', kelas: 'XII-C', no_absen: '23', nis: '2022093' },
+      { id: 'XIIC024', nama: 'Morgan Oey', kelas: 'XII-C', no_absen: '24', nis: '2022094' },
+      { id: 'XIIC025', nama: 'Natasha Wilona', kelas: 'XII-C', no_absen: '25', nis: '2022095' },
+      { id: 'XIIC026', nama: 'Olla Abdullah', kelas: 'XII-C', no_absen: '26', nis: '2022096' },
+      { id: 'XIIC027', nama: 'Pevita Pearce', kelas: 'XII-C', no_absen: '27', nis: '2022097' },
+      { id: 'XIIC028', nama: 'Reza Rahadian', kelas: 'XII-C', no_absen: '28', nis: '2022098' },
+      { id: 'XIIC029', nama: 'Shandy Aulia', kelas: 'XII-C', no_absen: '29', nis: '2022099' },
+      { id: 'XIIC030', nama: 'Tyas Mirasih', kelas: 'XII-C', no_absen: '30', nis: '2022100' },
+      { id: 'XIIC031', nama: 'Uya Kuya', kelas: 'XII-C', no_absen: '31', nis: '2022101' },
+      { id: 'XIIC032', nama: 'Vanessa Angel', kelas: 'XII-C', no_absen: '32', nis: '2022102' },
+      { id: 'XIIC033', nama: 'Wika Salim', kelas: 'XII-C', no_absen: '33', nis: '2022103' },
+      { id: 'XIIC034', nama: 'Yuni Shara', kelas: 'XII-C', no_absen: '34', nis: '2022104' },
+      { id: 'XIIC035', nama: 'Zaskia Sungkar', kelas: 'XII-C', no_absen: '35', nis: '2022105' }
+    ];
+
+
+    let allRecords = [];
+    let recordCount = 0;
+    let currentFilter = '';
+    let currentSearch = '';
+    let currentAbsen = '';
+
+
+    const dataHandler = {
+      onDataChanged(data) {
+        allRecords = data;
+        recordCount = data.length;
+        renderDaftarCatatan(data);
+        updateStatistik(data);
+      }
+    };
+
+
+    async function initApp() {
+      const initResult = await window.dataSdk.init(dataHandler);
+      if (!initResult.isOk) {
+        console.error("Gagal menginisialisasi data SDK");
+      }
+      
+      generateFilterKelas();
+    }
+
+
+    function generateFilterKelas() {
+      const filterSelect = document.getElementById('filter-kelas');
+      const uniqueKelas = [...new Set(dataSiswa.map(s => s.kelas))].sort();
+      
+      uniqueKelas.forEach(kelas => {
+        const option = document.createElement('option');
+        option.value = kelas;
+        option.textContent = kelas;
+        filterSelect.appendChild(option);
+      });
+    }
+
+
+
+
+
+
+    function renderDaftarSiswa() {
+      const container = document.getElementById('hasil-siswa');
+      const alasanContainer = document.getElementById('alasan-container');
+      
+      if (!currentFilter) {
+        container.innerHTML = '<p class="text-center text-gray-500 py-4">Silakan pilih kelas terlebih dahulu</p>';
+        alasanContainer.classList.add('hidden');
+        return;
+      }
+
+
+      if (!currentAbsen) {
+        container.innerHTML = '<p class="text-center text-gray-500 py-4">Masukkan nomor absen siswa</p>';
+        alasanContainer.classList.add('hidden');
+        return;
+      }
+
+
+      const siswa = dataSiswa.find(s => s.kelas === currentFilter && s.no_absen === currentAbsen);
+
+
+      if (!siswa) {
+        container.innerHTML = '<p class="text-center text-red-500 py-4">❌ Siswa tidak ditemukan</p>';
+        alasanContainer.classList.add('hidden');
+        return;
+      }
+
+
+      container.innerHTML = `
+        <div class="bg-gradient-to-br from-purple-50 to-indigo-50 rounded-xl p-6 border-2 border-purple-200">
+          <div class="flex justify-between items-start">
+            <div class="flex-1">
+              <h3 class="text-2xl font-bold text-gray-800 mb-2">${siswa.nama}</h3>
+              <div class="space-y-1 text-gray-600">
+                <p><span class="font-semibold">Kelas:</span> <span class="bg-purple-600 text-white px-3 py-1 rounded-full text-sm font-bold">${siswa.kelas}</span></p>
+                <p><span class="font-semibold">NIS:</span> ${siswa.nis}</p>
+                <p><span class="font-semibold">No. Absen:</span> ${siswa.no_absen}</p>
+              </div>
+            </div>
+            <button 
+              onclick="catatTerlambat('${siswa.id}')" 
+              class="bg-gradient-to-r from-green-500 to-green-600 text-white px-6 py-3 rounded-lg font-bold hover:from-green-600 hover:to-green-700 transition-all shadow-lg hover:shadow-xl text-lg"
+              title="Catat terlambat">
+              ➕ Catat Terlambat
+            </button>
+          </div>
+        </div>
+      `;
+      
+      alasanContainer.classList.remove('hidden');
+    }
+
+
+    document.getElementById('filter-kelas').addEventListener('change', (e) => {
+      currentFilter = e.target.value;
+      renderDaftarSiswa();
+    });
+
+
+    document.getElementById('search-absen').addEventListener('input', (e) => {
+      currentAbsen = e.target.value;
+      renderDaftarSiswa();
+    });
+
+
+    async function catatTerlambat(siswaId) {
+      if (recordCount >= 999) {
+        showToast('Batas maksimal 999 catatan tercapai!', true);
+        return;
+      }
+
+
+      const siswa = dataSiswa.find(s => s.id === siswaId);
+      if (!siswa) return;
+
+
+      const alasanSelect = document.getElementById('alasan-terlambat');
+      const alasan = alasanSelect.value;
+
+
+      if (!alasan) {
+        showToast('⚠️ Silakan pilih alasan terlambat terlebih dahulu!', true);
+        return;
+      }
+
+
+      const now = new Date();
+      const newRecord = {
+        nama_siswa: siswa.nama,
+        kelas: siswa.kelas,
+        no_absen: siswa.no_absen,
+        nis: siswa.nis,
+        waktu: now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }),
+        tanggal: now.toISOString().split('T')[0],
+        alasan: alasan
+      };
+
+
+      const result = await window.dataSdk.create(newRecord);
+
+
+      if (result.isOk) {
+        showToast(`✅ ${siswa.nama} (${siswa.kelas}) berhasil dicatat terlambat!`);
+        alasanSelect.value = '';
+      } else {
+        showToast('❌ Gagal menyimpan catatan. Silakan coba lagi.', true);
+      }
+    }
+
+
+    function renderDaftarCatatan(data) {
+      const container = document.getElementById('daftar-catatan');
+      
+      if (data.length === 0) {
+        container.innerHTML = '<p class="text-gray-500 text-center py-8">Belum ada catatan keterlambatan</p>';
+        return;
+      }
+
+
+      const sortedData = [...data].sort((a, b) => {
+        const dateA = new Date(a.tanggal + ' ' + a.waktu);
+        const dateB = new Date(b.tanggal + ' ' + b.waktu);
+        return dateB - dateA;
+      });
+
+
+      container.innerHTML = sortedData.map(record => `
+        <div class="border-2 border-gray-200 rounded-lg p-4 hover:shadow-md transition-shadow" data-id="${record.__backendId}">
+          <div class="flex justify-between items-start">
+            <div class="flex-1 grid grid-cols-2 gap-4">
+              <div>
+                <h3 class="font-bold text-lg text-gray-800">${record.nama_siswa}</h3>
+                <p class="text-sm text-gray-600">NIS: ${record.nis} | No. Absen: ${record.no_absen}</p>
+                <p class="text-sm text-orange-600 font-semibold mt-2">
+                  <span class="bg-orange-100 px-3 py-1 rounded-full">📝 ${record.alasan || 'Tidak ada keterangan'}</span>
+                </p>
+              </div>
+              <div class="text-right">
+                <span class="bg-purple-600 text-white font-bold px-4 py-2 rounded-lg inline-block mb-2">${record.kelas}</span>
+                <p class="text-sm text-gray-500">📅 ${formatTanggal(record.tanggal)} | ⏰ ${record.waktu}</p>
+              </div>
+            </div>
+            <button 
+              onclick="hapusCatatan('${record.__backendId}')" 
+              class="ml-4 text-red-500 hover:text-red-700 hover:bg-red-50 p-2 rounded-lg transition-colors"
+              title="Hapus catatan">
+              🗑️
+            </button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+
+    function updateStatistik(data) {
+      const today = new Date().toISOString().split('T')[0];
+      const todayRecords = data.filter(r => r.tanggal === today);
+      
+      const now = new Date();
+      const currentMonth = now.getMonth();
+      const currentYear = now.getFullYear();
+      const monthRecords = data.filter(r => {
+        const recordDate = new Date(r.tanggal);
+        return recordDate.getMonth() === currentMonth && recordDate.getFullYear() === currentYear;
+      });
+      
+      document.getElementById('total-hari-ini').textContent = todayRecords.length;
+      document.getElementById('total-bulan-ini').textContent = monthRecords.length;
+    }
+
+
+    function formatTanggal(dateString) {
+      const date = new Date(dateString);
+      const options = { day: 'numeric', month: 'long', year: 'numeric' };
+      return date.toLocaleDateString('id-ID', options);
+    }
+
+
+    function showToast(text, isError = false) {
+      const toast = document.getElementById('toast');
+      const message = document.getElementById('toast-message');
+      
+      message.textContent = text;
+      toast.className = `fixed top-6 right-6 px-6 py-4 rounded-lg shadow-2xl transition-all ${isError ? 'bg-red-600' : 'bg-green-600'} text-white`;
+      toast.classList.remove('hidden');
+      
+      setTimeout(() => {
+        toast.classList.add('hidden');
+      }, 3000);
+    }
+
+
+    async function hapusCatatan(backendId) {
+      const record = allRecords.find(r => r.__backendId === backendId);
+      if (!record) return;
+
+
+      const cardEl = document.querySelector(`[data-id="${backendId}"]`);
+      if (cardEl) {
+        cardEl.style.opacity = '0.5';
+      }
+
+
+      const result = await window.dataSdk.delete(record);
+
+
+      if (!result.isOk) {
+        showToast('❌ Gagal menghapus catatan. Silakan coba lagi.', true);
+        if (cardEl) {
+          cardEl.style.opacity = '1';
+        }
+      } else {
+        showToast('✅ Catatan berhasil dihapus');
+      }
+    }
+
+
+    async function onConfigChange(config) {
+      const judulEl = document.getElementById('judul');
+      const namaSekolahEl = document.getElementById('nama-sekolah');
+      const appEl = document.getElementById('app');
+
+
+      judulEl.textContent = `📚 ${config.judul_aplikasi || defaultConfig.judul_aplikasi}`;
+      namaSekolahEl.textContent = config.nama_sekolah || defaultConfig.nama_sekolah;
+      
+      appEl.style.background = `linear-gradient(135deg, ${config.warna_utama || defaultConfig.warna_utama} 0%, ${config.warna_sekunder || defaultConfig.warna_sekunder} 100%)`;
+    }
+
+
+    if (window.elementSdk) {
+      window.elementSdk.init({
+        defaultConfig,
+        onConfigChange,
+        mapToCapabilities: (config) => ({
+          recolorables: [
+            {
+              get: () => config.warna_utama || defaultConfig.warna_utama,
+              set: (value) => {
+                config.warna_utama = value;
+                window.elementSdk.setConfig({ warna_utama: value });
+              }
+            },
+            {
+              get: () => config.warna_sekunder || defaultConfig.warna_sekunder,
+              set: (value) => {
+                config.warna_sekunder = value;
+                window.elementSdk.setConfig({ warna_sekunder: value });
+              }
+            },
+            {
+              get: () => config.warna_tombol || defaultConfig.warna_tombol,
+              set: (value) => {
+                config.warna_tombol = value;
+                window.elementSdk.setConfig({ warna_tombol: value });
+              }
+            },
+            {
+              get: () => config.warna_kartu || defaultConfig.warna_kartu,
+              set: (value) => {
+                config.warna_kartu = value;
+                window.elementSdk.setConfig({ warna_kartu: value });
+              }
+            },
+            {
+              get: () => config.warna_teks || defaultConfig.warna_teks,
+              set: (value) => {
+                config.warna_teks = value;
+                window.elementSdk.setConfig({ warna_teks: value });
+              }
+            }
+          ],
+          borderables: [],
+          fontEditable: undefined,
+          fontSizeable: undefined
+        }),
+        mapToEditPanelValues: (config) => new Map([
+          ["judul_aplikasi", config.judul_aplikasi || defaultConfig.judul_aplikasi],
+          ["nama_sekolah", config.nama_sekolah || defaultConfig.nama_sekolah]
+        ])
+      });
+    }
+
+
+    initApp();
+    renderDaftarSiswa();
+  </script>
+ <script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'9a1cae5cf06e6d1a',t:'MTc2MzY5MTM0NS4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
